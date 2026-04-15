@@ -1,0 +1,2071 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Musaico | Conteo de Clases</title>
+
+  <meta name="theme-color" content="#111827" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Musaico" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+
+
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b1020;
+      --bg2:#111831;
+      --card:rgba(255,255,255,.08);
+      --card2:rgba(255,255,255,.12);
+      --text:#eef3ff;
+      --muted:#b3bed9;
+      --line:rgba(255,255,255,.12);
+      --shadow:0 10px 30px rgba(0,0,0,.28);
+      --radius:22px;
+
+      --status-pending:#f4c430;
+      --status-completed:#22c55e;
+      --status-teacher:#ef4444;
+      --status-parent:#f97316;
+      --status-makeup:#8b5cf6;
+      --status-makeupdone:#3b82f6;
+      --status-empty:rgba(255,255,255,.08);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color:var(--text);
+      min-height:100svh;
+      position:relative;
+      overflow:hidden;
+      background:#eef2f7;
+    }
+
+    body::before{
+      content:"";
+      position:fixed;
+      inset:0;
+      background:url("https://i.imgur.com/nwinD3z.png") center center / cover no-repeat;
+      z-index:-2;
+      pointer-events:none;
+      transform-origin:center center;
+    }
+
+    @media (orientation: portrait){
+      body::before{
+        width:100svh;
+        height:100svw;
+        inset:auto;
+        top:50%;
+        left:50%;
+        transform:translate(-50%, -50%) rotate(90deg);
+      }
+    }
+
+    @media (orientation: landscape){
+      body::before{
+        width:100svw;
+        height:100svh;
+        inset:auto;
+        top:50%;
+        left:50%;
+        transform:translate(-50%, -50%) rotate(0deg);
+      }
+    }
+
+    body::after{
+      content:"";
+      position:fixed;
+      inset:0;
+      background:
+        linear-gradient(180deg, rgba(8,14,28,.20) 0%, rgba(8,14,28,.34) 100%),
+        radial-gradient(circle at top left, rgba(59,130,246,.08), transparent 28%),
+        radial-gradient(circle at top right, rgba(139,92,246,.08), transparent 26%);
+      z-index:-1;
+      pointer-events:none;
+    }
+
+    .app-shell{
+      height:100svh;
+      min-height:100svh;
+      display:flex;
+      flex-direction:column;
+      padding:18px;
+      gap:14px;
+    }
+
+    .topbar{
+      display:flex;
+      gap:12px;
+      align-items:center;
+      flex-wrap:wrap;
+      padding:16px;
+      background:rgba(17,24,39,.76);
+      border:1px solid rgba(255,255,255,.18);
+      backdrop-filter: blur(16px);
+      border-radius:28px;
+      box-shadow: var(--shadow), 0 0 0 1px rgba(59,130,246,.06);
+      position:sticky;
+      top:0;
+      z-index:15;
+    }
+
+    .brand{
+      min-width:220px;
+      display:flex;
+      align-items:center;
+      gap:12px;
+      margin-right:6px;
+    }
+
+    .brand-badge{
+      width:46px;height:46px;border-radius:16px;
+      display:grid;place-items:center;
+      font-weight:800;font-size:1.05rem;
+      background:linear-gradient(135deg,#38bdf8,#8b5cf6);
+      box-shadow:0 8px 20px rgba(59,130,246,.35);
+    }
+
+    .brand h1{
+      margin:0;
+      font-size:1.08rem;
+      line-height:1.05;
+    }
+
+    .brand small{
+      color:#d9e3f4;
+      display:block;
+      margin-top:4px;
+      font-size:.78rem;
+    }
+
+    .toolbar{
+      display:flex;
+      gap:10px;
+      flex:1;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+
+    .field{
+      background:rgba(15,23,42,.74);
+      border:1px solid rgba(255,255,255,.1);
+      color:var(--text);
+      border-radius:18px;
+      padding:12px 14px;
+      min-height:48px;
+      outline:none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
+    }
+    .field::placeholder{color:#e7eefcab}
+    input.field, select.field{font-size:.95rem}
+    .field.search{min-width:230px; flex:1;}
+    .field.select{min-width:180px}
+    .field.month{min-width:170px}
+    .toolbar-btn{
+      border:none;
+      min-height:48px;
+      padding:12px 16px;
+      border-radius:18px;
+      font-weight:800;
+      cursor:pointer;
+      color:white;
+      background:linear-gradient(135deg,#2563eb,#8b5cf6);
+      box-shadow:0 10px 22px rgba(37,99,235,.25);
+      transition:transform .16s ease, filter .16s ease;
+    }
+    .toolbar-btn:hover{transform:translateY(-2px); filter:brightness(1.04)}
+    .toolbar-btn.secondary{
+      background:rgba(15,23,42,.74);
+      border:1px solid rgba(255,255,255,.1);
+      color:var(--text);
+      box-shadow:none;
+    }
+
+    .main{
+      min-height:0;
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      overflow:hidden;
+    }
+
+    .summary-bar{
+      display:flex;
+      gap:12px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+
+    .mini{
+      background:rgba(15,23,42,.76);
+      border:1px solid rgba(255,255,255,.18);
+      border-radius:20px;
+      padding:12px 14px;
+      min-width:180px;
+      box-shadow: var(--shadow);
+    }
+
+    .mini .label{
+      color:#d9e3f4;
+      font-size:.78rem;
+      margin-bottom:4px;
+    }
+    .mini .value{
+      font-size:1rem;
+      font-weight:700;
+    }
+
+    .students-wrap{
+      flex:1;
+      min-height:0;
+      overflow:auto;
+      padding-right:4px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    .student-row{
+      display:grid;
+      grid-template-columns: 310px 1fr 130px;
+      gap:12px;
+      align-items:stretch;
+    }
+
+    .student-card, .days-strip, .total-card{
+      background:rgba(15,23,42,.76);
+      border:1px solid rgba(255,255,255,.18);
+      border-radius:26px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+
+    .student-card{
+      padding:16px;
+      position:relative;
+      overflow:hidden;
+      isolation:isolate;
+      border-left:10px solid var(--teacher-color, #64748b);
+    }
+    .student-card::after{
+      content:"";
+      position:absolute;
+      inset:auto -30px -40px auto;
+      width:110px; height:110px;
+      border-radius:50%;
+      background: color-mix(in srgb, var(--teacher-color, #64748b) 35%, transparent);
+      filter:blur(8px);
+      opacity:.8;
+      z-index:-1;
+    }
+
+    .student-name{
+      font-size:1.06rem;
+      font-weight:800;
+      margin:0 0 6px 0;
+    }
+    .student-meta{
+      color:#d9e3f4;
+      font-size:.88rem;
+      line-height:1.45;
+    }
+    .student-meta strong{color:var(--text); font-weight:700}
+
+    .student-actions{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      margin-top:12px;
+    }
+    .mini-action{
+      border:none;
+      border-radius:14px;
+      padding:9px 12px;
+      font-size:.78rem;
+      font-weight:800;
+      cursor:pointer;
+      color:white;
+      background:rgba(255,255,255,.14);
+      border:1px solid rgba(255,255,255,.16);
+      transition:transform .16s ease, filter .16s ease, background .16s ease;
+      backdrop-filter: blur(10px);
+    }
+    .mini-action:hover{transform:translateY(-2px); filter:brightness(1.05)}
+    .mini-action.edit{background:linear-gradient(135deg,#0ea5e9,#2563eb)}
+    .mini-action.delete{background:linear-gradient(135deg,#ef4444,#f97316)}
+
+    .manage-list{
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      margin-top:14px;
+    }
+    .manage-card{
+      background:rgba(15,23,42,.76);
+      border:1px solid rgba(255,255,255,.18);
+      border-radius:22px;
+      padding:14px;
+      box-shadow: var(--shadow);
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:14px;
+      flex-wrap:wrap;
+    }
+    .manage-card-left{
+      display:flex;
+      align-items:flex-start;
+      gap:12px;
+      min-width:220px;
+      flex:1;
+    }
+    .teacher-dot{
+      width:18px;
+      height:18px;
+      border-radius:999px;
+      border:2px solid rgba(255,255,255,.65);
+      margin-top:2px;
+      flex:0 0 auto;
+    }
+    .manage-card-title{
+      font-size:1rem;
+      font-weight:800;
+      margin:0 0 4px 0;
+    }
+    .manage-card-meta{
+      color:#d9e3f4;
+      font-size:.84rem;
+      line-height:1.45;
+    }
+    .manage-card-actions{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+    }
+
+    .days-strip{
+      padding:12px;
+      overflow-x:auto;
+      overflow-y:hidden;
+      display:flex;
+      gap:10px;
+      align-items:stretch;
+    }
+
+    .day-cell{
+      min-width:92px;
+      border-radius:20px;
+      padding:10px 8px;
+      border:1px solid rgba(255,255,255,.18);
+      background:var(--status-color, var(--status-empty));
+      color:#0f172a;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:6px;
+      font-weight:700;
+      cursor:pointer;
+      user-select:none;
+      transition:transform .16s ease, box-shadow .16s ease, filter .16s ease;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+      text-align:center;
+    }
+    .day-cell:hover{transform:translateY(-2px)}
+    .day-cell:active{transform:scale(.98)}
+    .day-cell .dow{
+      font-size:.72rem;
+      text-transform:uppercase;
+      letter-spacing:.04em;
+      opacity:.86;
+    }
+    .day-cell .date{
+      font-size:1rem;
+    }
+    .day-cell .tag{
+      font-size:.66rem;
+      line-height:1.1;
+      opacity:.94;
+    }
+    .day-cell .subtag{
+      font-size:.58rem;
+      line-height:1.05;
+      opacity:.9;
+      max-width:100%;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    .status-pending{ --status-color: var(--status-pending); }
+    .status-completed{ --status-color: var(--status-completed); }
+    .status-teacher-cancelled{ --status-color: var(--status-teacher); color:white; }
+    .status-student-cancelled{ --status-color: var(--status-parent); }
+    .status-makeup-pending{ --status-color: var(--status-makeup); color:white; }
+    .status-makeup-completed{ --status-color: var(--status-makeupdone); color:white; }
+
+    .total-card{
+      padding:14px;
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      align-items:center;
+      text-align:center;
+      cursor:pointer;
+      position:relative;
+      transition:transform .16s ease, filter .16s ease;
+      user-select:none;
+    }
+    .total-card:hover{transform:translateY(-2px)}
+    .total-card:active{transform:scale(.98)}
+    .total-card.is-hidden .money,
+    .total-card.is-hidden .count{
+      filter:blur(7px);
+      opacity:.9;
+    }
+    .total-card.is-hidden::after{
+      content:"Oculto";
+      position:absolute;
+      top:10px;
+      right:12px;
+      font-size:.7rem;
+      color:#d9e3f4;
+      background:rgba(15,23,42,.74);
+      border:1px solid rgba(255,255,255,.1);
+      border-radius:999px;
+      padding:4px 8px;
+    }
+    .total-card .small{
+      color:#d9e3f4;
+      font-size:.78rem;
+      margin-bottom:6px;
+    }
+    .total-card .money{
+      font-size:1.25rem;
+      font-weight:800;
+    }
+    .total-card .count{
+      margin-top:4px;
+      color:#d9e3f4;
+      font-size:.78rem;
+    }
+
+    .legend{
+      background:rgba(10,18,34,.6);
+      border:1px solid rgba(255,255,255,.18);
+      border-radius:24px;
+      box-shadow: var(--shadow);
+      padding:14px;
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px 12px;
+      align-items:center;
+    }
+
+    .legend-item{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      color:#d9e3f4;
+      font-size:.88rem;
+      background:rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.08);
+      padding:8px 10px;
+      border-radius:999px;
+    }
+    .swatch{
+      width:14px;height:14px;border-radius:999px;
+      border:1px solid rgba(255,255,255,.2);
+      flex:0 0 auto;
+    }
+
+    .fab-group{
+      position:fixed;
+      right:18px;
+      bottom:88px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      z-index:40;
+    }
+
+    .fab{
+      border:none;
+      color:white;
+      padding:15px 18px;
+      border-radius:999px;
+      font-weight:800;
+      cursor:pointer;
+      box-shadow:0 14px 26px rgba(0,0,0,.35);
+      background:linear-gradient(135deg,#2563eb,#8b5cf6);
+      transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+      animation:floaty 2.7s ease-in-out infinite;
+    }
+    .fab.secondary{
+      background:linear-gradient(135deg,#0ea5e9,#14b8a6);
+      animation-delay:.35s;
+    }
+    .fab:hover{ transform:translateY(-2px); filter:brightness(1.05); }
+    .fab:active{ transform:scale(.98); }
+
+    @keyframes floaty{
+      0%,100%{ transform:translateY(0);}
+      50%{ transform:translateY(-4px);}
+    }
+
+    .modal-backdrop{
+      position:fixed;
+      inset:0;
+      background:rgba(5,8,18,.65);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding:16px;
+      z-index:50;
+      backdrop-filter: blur(8px);
+    }
+    .modal-backdrop.active{display:flex}
+    .modal{
+      width:min(760px, 100%);
+      max-height:92vh;
+      overflow:auto;
+      background:linear-gradient(180deg, rgba(13,20,37,.96), rgba(8,14,28,.96));
+      border:1px solid rgba(255,255,255,.18);
+      border-radius:28px;
+      box-shadow:0 24px 60px rgba(0,0,0,.5);
+      padding:18px;
+    }
+
+    .modal-head{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+      margin-bottom:12px;
+    }
+    .modal h2{
+      margin:0;
+      font-size:1.15rem;
+    }
+    .close-btn{
+      width:42px;height:42px;border-radius:14px;
+      border:none;
+      font-size:1.25rem;
+      background:rgba(15,23,42,.74);
+      color:var(--text);
+      cursor:pointer;
+    }
+
+    .form-grid{
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:12px;
+    }
+    .form-grid .full{grid-column:1 / -1}
+    label{
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      color:#d9e3f4;
+      font-size:.86rem;
+      font-weight:600;
+    }
+    textarea.field{
+      min-height:110px;
+      resize:vertical;
+      font-family:inherit;
+    }
+    .actions{
+      display:flex;
+      justify-content:flex-end;
+      gap:10px;
+      margin-top:14px;
+    }
+    .btn{
+      border:none;
+      border-radius:16px;
+      padding:12px 16px;
+      cursor:pointer;
+      font-weight:800;
+    }
+    .btn.ghost{
+      background:rgba(15,23,42,.74);
+      color:var(--text);
+    }
+    .btn.primary{
+      color:white;
+      background:linear-gradient(135deg,#2563eb,#8b5cf6);
+    }
+
+    .empty-state{
+      padding:26px;
+      border-radius:28px;
+      background:rgba(17,24,39,.76);
+      border:1px solid rgba(255,255,255,.18);
+      text-align:center;
+      color:#d9e3f4;
+      box-shadow: var(--shadow);
+    }
+    .empty-state strong{color:var(--text)}
+
+    .helper{
+      color:#d9e3f4;
+      font-size:.78rem;
+      margin-top:6px;
+    }
+    .hidden{display:none !important}
+
+    @media (max-width: 1100px){
+      .student-row{
+        grid-template-columns: 280px 1fr 120px;
+      }
+    }
+
+
+    @media (orientation: portrait) and (max-width: 1200px){
+      body{overflow:auto}
+      .app-shell{height:auto; min-height:100svh; padding:14px; gap:12px;}
+      .topbar{padding:14px; border-radius:24px;}
+      .toolbar{width:100%}
+      .field.search, .field.select, .field.month{min-width:100%; width:100%;}
+      .summary-bar{gap:10px;}
+      .mini{flex:1 1 calc(50% - 10px); min-width:150px;}
+      .students-wrap{overflow:visible;}
+      .student-row{grid-template-columns:1fr;}
+      .days-strip{min-height:112px;}
+      .fab-group{right:14px; bottom:16px;}
+    }
+
+    @media (orientation: landscape) and (max-height: 900px){
+      .app-shell{padding:14px; gap:12px;}
+      .topbar{padding:14px;}
+      .students-wrap{gap:10px;}
+      .student-row{grid-template-columns:290px 1fr 126px; gap:10px;}
+      .days-strip{padding:10px;}
+      .day-cell{min-width:86px;}
+    }
+
+    @media (max-width: 900px){
+      body{overflow:auto}
+      .app-shell{height:auto; min-height:100%;}
+      .student-row{
+        grid-template-columns: 1fr;
+      }
+      .days-strip{
+        min-height:110px;
+      }
+      .fab-group{
+        right:14px;
+        bottom:14px;
+      }
+      .form-grid{
+        grid-template-columns:1fr;
+      }
+    }
+
+    ::-webkit-scrollbar{height:10px;width:10px}
+    ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:999px}
+    ::-webkit-scrollbar-track{background:transparent}
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-badge">MU</div>
+        <div>
+          <h1>Conteo mensual de clases</h1>
+          <small>Musaico · control por estudiante, maestro y mes</small>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <input id="searchInput" class="field search" type="text" placeholder="Buscar por nombre de estudiante..." />
+        <select id="teacherFilter" class="field select">
+          <option value="">Todos los maestros</option>
+        </select>
+        <input id="monthPicker" class="field month" type="month" />
+        <button type="button" id="manageTeachersBtn" class="toolbar-btn secondary">Gestionar maestros</button>
+        <button type="button" id="downloadPdfBtn" class="toolbar-btn">Descargar PDF</button>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="summary-bar">
+        <div class="mini">
+          <div class="label">Estudiantes visibles</div>
+          <div class="value" id="visibleCount">0</div>
+        </div>
+        <div class="mini">
+          <div class="label">Maestros registrados</div>
+          <div class="value" id="teacherCount">0</div>
+        </div>
+        <div class="mini">
+          <div class="label">Mes activo</div>
+          <div class="value" id="activeMonthLabel">—</div>
+        </div>
+        <div class="mini">
+          <div class="label">Guardado automático</div>
+          <div class="value">Sí · en este dispositivo</div>
+        </div>
+      </div>
+
+      <div id="studentsWrap" class="students-wrap"></div>
+
+      <div class="legend">
+        <div class="legend-item"><span class="swatch" style="background:var(--status-pending)"></span> Amarillo · Clase por ofrecer</div>
+        <div class="legend-item"><span class="swatch" style="background:var(--status-completed)"></span> Verde · Clase ofrecida</div>
+        <div class="legend-item"><span class="swatch" style="background:var(--status-teacher)"></span> Rojo · Cancelada por maestro</div>
+        <div class="legend-item"><span class="swatch" style="background:var(--status-parent)"></span> Naranja · Cancelada por estudiante/padre</div>
+        <div class="legend-item"><span class="swatch" style="background:var(--status-makeup)"></span> Violeta · Reposición pendiente</div>
+        <div class="legend-item"><span class="swatch" style="background:var(--status-makeupdone)"></span> Azul · Reposición completada</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fab-group">
+    <button type="button" class="fab secondary" id="openTeacherModal">+ Añadir maestro</button>
+    <button type="button" class="fab" id="openStudentModal">+ Añadir estudiante</button>
+  </div>
+
+  <div class="modal-backdrop" id="teacherModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="teacherModalTitle">Añadir perfil de maestro</h2>
+        <button type="button" class="close-btn" data-close="teacherModal">×</button>
+      </div>
+
+      <form id="teacherForm" data-edit-id="">
+        <div class="form-grid">
+          <label>
+            Nombre del maestro
+            <input class="field" name="name" type="text" required />
+          </label>
+
+          <label>
+            Color del maestro
+            <input class="field" name="color" type="color" value="#2563eb" required style="padding:6px;height:48px;" />
+          </label>
+
+          <label>
+            Cobro por clase
+            <input class="field" name="rate" type="number" min="0" step="0.01" placeholder="Ej. 25.00" required />
+          </label>
+
+          <div></div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn ghost" data-close="teacherModal">Cancelar</button>
+          <button type="submit" class="btn primary" id="teacherSubmitBtn">Guardar maestro</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="studentModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="studentModalTitle">Añadir perfil de estudiante</h2>
+        <button type="button" class="close-btn" data-close="studentModal">×</button>
+      </div>
+
+      <form id="studentForm" data-edit-id="">
+        <div class="form-grid">
+          <label>
+            Nombre de estudiante
+            <input class="field" name="name" type="text" required />
+          </label>
+
+          <label>
+            Edad
+            <input class="field" name="age" type="number" min="0" step="1" />
+          </label>
+
+          <label>
+            Día de clase
+            <select class="field" name="classDay" required>
+              <option value="">Selecciona un día</option>
+              <option value="1">Lunes</option>
+              <option value="2">Martes</option>
+              <option value="3">Miércoles</option>
+              <option value="4">Jueves</option>
+              <option value="5">Viernes</option>
+              <option value="6">Sábado</option>
+              <option value="0">Domingo</option>
+            </select>
+          </label>
+
+          <label>
+            Hora de clase
+            <input class="field" name="classTime" type="time" required />
+          </label>
+
+          <label>
+            Instrumento
+            <input class="field" name="instrument" type="text" placeholder="Ej. Guitarra" required />
+          </label>
+
+          <label>
+            Número de teléfono
+            <input class="field" name="phone" type="tel" placeholder="Ej. 787-000-0000" />
+          </label>
+
+          <label>
+            Padre / encargado
+            <input class="field" name="guardian" type="text" />
+          </label>
+
+          <label>
+            Maestro asignado
+            <select class="field" name="teacherId" id="teacherSelectForStudent" required>
+              <option value="">Primero añade un maestro</option>
+            </select>
+          </label>
+
+          <label class="full">
+            Comentarios
+            <textarea class="field" name="comments" placeholder="Notas adicionales del estudiante..."></textarea>
+          </label>
+        </div>
+
+        <div class="helper">Al guardar, el perfil se añadirá a la pantalla principal y se ordenará automáticamente por día y hora.</div>
+
+        <div class="actions">
+          <button type="button" class="btn ghost" data-close="studentModal">Cancelar</button>
+          <button type="submit" class="btn primary" id="studentSubmitBtn">Guardar estudiante</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="manageTeachersModal">
+    <div class="modal" style="width:min(760px, 100%)">
+      <div class="modal-head">
+        <h2>Gestionar maestros</h2>
+        <button type="button" class="close-btn" data-close="manageTeachersModal">×</button>
+      </div>
+
+      <div class="helper">Desde aquí puedes editar o eliminar maestros. Para eliminar se pedirá contraseña.</div>
+      <div id="teachersList" class="manage-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="passwordModal">
+    <div class="modal" style="width:min(460px, 100%)">
+      <div class="modal-head">
+        <h2>Confirmar eliminación</h2>
+        <button type="button" class="close-btn" data-close="passwordModal">×</button>
+      </div>
+
+      <form id="passwordForm">
+        <div class="helper" id="passwordTargetLabel" style="margin-bottom:12px;">Escribe la contraseña para eliminar este perfil.</div>
+
+        <label>
+          Contraseña
+          <input class="field" type="password" name="password" id="deletePasswordInput" placeholder="Escribe la contraseña" required />
+        </label>
+
+        <div class="actions">
+          <button type="button" class="btn ghost" data-close="passwordModal">Cancelar</button>
+          <button type="submit" class="btn primary">Eliminar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="makeupModal">
+    <div class="modal" style="width:min(560px, 100%)">
+      <div class="modal-head">
+        <h2>Registrar reposición completada</h2>
+        <button type="button" class="close-btn" data-close="makeupModal">×</button>
+      </div>
+
+      <form id="makeupForm">
+        <div class="helper" id="makeupTargetLabel" style="margin-bottom:12px;">Selecciona la fecha y el maestro que dio la reposición.</div>
+
+        <div class="form-grid">
+          <label>
+            Fecha en que se repuso
+            <input class="field" type="date" name="makeupDate" required />
+          </label>
+
+          <label>
+            Maestro que repuso
+            <select class="field" name="makeupTeacherId" id="makeupTeacherSelect" required>
+              <option value="">Selecciona un maestro</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn ghost" data-close="makeupModal">Cancelar</button>
+          <button type="submit" class="btn primary">Guardar reposición</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="dayModal">
+    <div class="modal" style="width:min(620px, 100%)">
+      <div class="modal-head">
+        <h2>Detalle de clase y anotación</h2>
+        <button type="button" class="close-btn" data-close="dayModal">×</button>
+      </div>
+
+      <form id="dayForm">
+        <div class="helper" id="dayTargetLabel" style="margin-bottom:12px;">Actualiza el estatus y añade una nota si lo deseas.</div>
+
+        <div class="form-grid">
+          <label>
+            Estatus de la clase
+            <select class="field" name="status" id="dayStatusSelect" required>
+              <option value="pending">Por ofrecer</option>
+              <option value="completed">Clase ofrecida</option>
+              <option value="teacher_cancelled">Cancelada por maestro</option>
+              <option value="student_cancelled">Cancelada por estudiante/padre</option>
+              <option value="makeup_pending">Reposición pendiente</option>
+              <option value="makeup_completed">Reposición completada</option>
+            </select>
+          </label>
+
+          <div id="dayMakeupFields" class="form-grid hidden">
+            <label>
+              Fecha en que se repuso
+              <input class="field" type="date" name="makeupDate" id="dayMakeupDate" />
+            </label>
+
+            <label>
+              Maestro que repuso
+              <select class="field" name="makeupTeacherId" id="dayMakeupTeacherSelect">
+                <option value="">Selecciona un maestro</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="full">
+            Anotación de este día
+            <textarea class="field" name="note" id="dayNoteInput" placeholder="Escribe aquí cualquier detalle o recordatorio de esta clase..."></textarea>
+          </label>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn ghost" data-close="dayModal">Cancelar</button>
+          <button type="submit" class="btn primary">Guardar detalle</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script>
+    const STORAGE_KEY = "musaico_monthly_class_tracker_v2";
+    const LEGACY_STORAGE_KEY = "musaico_monthly_class_tracker_v1";
+
+    const STATUS_ORDER = [
+      "pending",
+      "completed",
+      "teacher_cancelled",
+      "student_cancelled",
+      "makeup_pending",
+      "makeup_completed"
+    ];
+
+    const STATUS_LABELS = {
+      pending: "Por ofrecer",
+      completed: "Ofrecida",
+      teacher_cancelled: "Cancelada maestro",
+      student_cancelled: "Cancelada estudiante",
+      makeup_pending: "Reposición pendiente",
+      makeup_completed: "Reposición completada"
+    };
+
+    const DAY_NAMES = {
+      0: "Domingo",
+      1: "Lunes",
+      2: "Martes",
+      3: "Miércoles",
+      4: "Jueves",
+      5: "Viernes",
+      6: "Sábado"
+    };
+
+    const DAY_SHORT = {
+      0: "Dom",
+      1: "Lun",
+      2: "Mar",
+      3: "Mié",
+      4: "Jue",
+      5: "Vie",
+      6: "Sáb"
+    };
+
+    let state = loadState();
+    if(!state.ui) state.ui = { totalsBlurred: false };
+    let pendingMakeupContext = null;
+    let pendingDayContext = null;
+    let pendingDeleteContext = null;
+
+    const els = {
+      searchInput: document.getElementById("searchInput"),
+      teacherFilter: document.getElementById("teacherFilter"),
+      teacherSelectForStudent: document.getElementById("teacherSelectForStudent"),
+      monthPicker: document.getElementById("monthPicker"),
+      studentsWrap: document.getElementById("studentsWrap"),
+      visibleCount: document.getElementById("visibleCount"),
+      teacherCount: document.getElementById("teacherCount"),
+      activeMonthLabel: document.getElementById("activeMonthLabel"),
+      teacherModal: document.getElementById("teacherModal"),
+      studentModal: document.getElementById("studentModal"),
+      manageTeachersModal: document.getElementById("manageTeachersModal"),
+      passwordModal: document.getElementById("passwordModal"),
+      makeupModal: document.getElementById("makeupModal"),
+      dayModal: document.getElementById("dayModal"),
+      teacherForm: document.getElementById("teacherForm"),
+      studentForm: document.getElementById("studentForm"),
+      passwordForm: document.getElementById("passwordForm"),
+      makeupForm: document.getElementById("makeupForm"),
+      dayForm: document.getElementById("dayForm"),
+      teachersList: document.getElementById("teachersList"),
+      teacherModalTitle: document.getElementById("teacherModalTitle"),
+      teacherSubmitBtn: document.getElementById("teacherSubmitBtn"),
+      studentModalTitle: document.getElementById("studentModalTitle"),
+      studentSubmitBtn: document.getElementById("studentSubmitBtn"),
+      passwordTargetLabel: document.getElementById("passwordTargetLabel"),
+      deletePasswordInput: document.getElementById("deletePasswordInput"),
+      makeupTeacherSelect: document.getElementById("makeupTeacherSelect"),
+      makeupTargetLabel: document.getElementById("makeupTargetLabel"),
+      dayTargetLabel: document.getElementById("dayTargetLabel"),
+      dayStatusSelect: document.getElementById("dayStatusSelect"),
+      dayMakeupFields: document.getElementById("dayMakeupFields"),
+      dayMakeupDate: document.getElementById("dayMakeupDate"),
+      dayMakeupTeacherSelect: document.getElementById("dayMakeupTeacherSelect"),
+      dayNoteInput: document.getElementById("dayNoteInput"),
+      manageTeachersBtn: document.getElementById("manageTeachersBtn"),
+      downloadPdfBtn: document.getElementById("downloadPdfBtn")
+    };
+
+    init();
+
+    function init(){
+      if(!state.activeMonth){
+        const now = new Date();
+        state.activeMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+      }
+      els.monthPicker.value = state.activeMonth;
+
+      bindEvents();
+      refreshTeacherOptions();
+      refreshTeacherManagement();
+      migrateLegacyRecordsIfNeeded();
+      render();
+    }
+
+    function bindEvents(){
+      document.getElementById("openTeacherModal").addEventListener("click", () => {
+        resetTeacherForm();
+        openModal("teacherModal");
+      });
+      document.getElementById("openStudentModal").addEventListener("click", () => {
+        refreshTeacherOptions();
+        resetStudentForm();
+        openModal("studentModal");
+      });
+      els.manageTeachersBtn.addEventListener("click", () => {
+        refreshTeacherManagement();
+        openModal("manageTeachersModal");
+      });
+
+      document.querySelectorAll("[data-close]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const target = btn.getAttribute("data-close");
+          if(target === "makeupModal") pendingMakeupContext = null;
+          if(target === "dayModal") pendingDayContext = null;
+          if(target === "passwordModal") {
+            pendingDeleteContext = null;
+            els.passwordForm.reset();
+          }
+          if(target === "teacherModal") resetTeacherForm();
+          if(target === "studentModal") resetStudentForm();
+          closeModal(target);
+        });
+      });
+
+      [els.teacherModal, els.studentModal, els.manageTeachersModal, els.passwordModal, els.makeupModal, els.dayModal].forEach(modal => {
+        modal.addEventListener("click", (e) => {
+          if(e.target === modal){
+            if(modal.id === "makeupModal") pendingMakeupContext = null;
+            if(modal.id === "dayModal") pendingDayContext = null;
+            if(modal.id === "passwordModal") {
+              pendingDeleteContext = null;
+              els.passwordForm.reset();
+            }
+            if(modal.id === "teacherModal") resetTeacherForm();
+            if(modal.id === "studentModal") resetStudentForm();
+            modal.classList.remove("active");
+          }
+        });
+      });
+
+      els.searchInput.addEventListener("input", render);
+      els.teacherFilter.addEventListener("change", render);
+
+      els.monthPicker.addEventListener("change", (e) => {
+        state.activeMonth = e.target.value;
+        saveState();
+        render();
+      });
+
+      els.teacherForm.addEventListener("submit", handleTeacherSubmit);
+      els.studentForm.addEventListener("submit", handleStudentSubmit);
+      els.passwordForm.addEventListener("submit", handlePasswordSubmit);
+      els.makeupForm.addEventListener("submit", handleMakeupSubmit);
+      els.dayForm.addEventListener("submit", handleDaySubmit);
+      els.dayStatusSelect.addEventListener("change", updateDayModalVisibility);
+      els.downloadPdfBtn.addEventListener("click", (e) => { e.preventDefault(); downloadMonthlyPdf(); });
+    }
+
+    function resetTeacherForm(){
+      els.teacherForm.reset();
+      els.teacherForm.dataset.editId = "";
+      els.teacherModalTitle.textContent = "Añadir perfil de maestro";
+      els.teacherSubmitBtn.textContent = "Guardar maestro";
+      if(els.teacherForm.elements.color) els.teacherForm.elements.color.value = "#2563eb";
+    }
+
+    function resetStudentForm(){
+      els.studentForm.reset();
+      els.studentForm.dataset.editId = "";
+      els.studentModalTitle.textContent = "Añadir perfil de estudiante";
+      els.studentSubmitBtn.textContent = "Guardar estudiante";
+    }
+
+    function handleTeacherSubmit(e){
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const teacher = {
+        id: crypto.randomUUID(),
+        name: String(fd.get("name") || "").trim(),
+        color: String(fd.get("color") || "#2563eb"),
+        rate: Number(fd.get("rate") || 0)
+      };
+
+      if(!teacher.name) return;
+
+      const editId = e.target.dataset.editId || "";
+      if(editId){
+        const current = state.teachers.find(t => t.id === editId);
+        if(current){
+          current.name = teacher.name;
+          current.color = teacher.color;
+          current.rate = teacher.rate;
+        }
+      }else{
+        state.teachers.push(teacher);
+      }
+      saveState();
+      refreshTeacherOptions();
+      refreshTeacherManagement();
+      closeModal("teacherModal");
+      resetTeacherForm();
+      render();
+    }
+
+    function handleStudentSubmit(e){
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const student = {
+        id: crypto.randomUUID(),
+        name: String(fd.get("name") || "").trim(),
+        age: String(fd.get("age") || "").trim(),
+        classDay: Number(fd.get("classDay")),
+        classTime: String(fd.get("classTime") || ""),
+        instrument: String(fd.get("instrument") || "").trim(),
+        phone: String(fd.get("phone") || "").trim(),
+        guardian: String(fd.get("guardian") || "").trim(),
+        teacherId: String(fd.get("teacherId") || ""),
+        comments: String(fd.get("comments") || "").trim()
+      };
+
+      if(!student.name || !student.classTime || !student.instrument || !student.teacherId || Number.isNaN(student.classDay)) return;
+
+      const editId = e.target.dataset.editId || "";
+      if(editId){
+        const current = state.students.find(s => s.id === editId);
+        if(current){
+          current.name = student.name;
+          current.age = student.age;
+          current.classDay = student.classDay;
+          current.classTime = student.classTime;
+          current.instrument = student.instrument;
+          current.phone = student.phone;
+          current.guardian = student.guardian;
+          current.teacherId = student.teacherId;
+          current.comments = student.comments;
+        }
+      }else{
+        state.students.push(student);
+      }
+      saveState();
+      closeModal("studentModal");
+      resetStudentForm();
+      refreshTeacherManagement();
+      render();
+    }
+
+    function openEditTeacherModal(teacherId){
+      const teacher = getTeacher(teacherId);
+      if(!teacher) return;
+      refreshTeacherOptions();
+      els.teacherForm.dataset.editId = teacher.id;
+      els.teacherModalTitle.textContent = "Editar perfil de maestro";
+      els.teacherSubmitBtn.textContent = "Guardar cambios";
+      els.teacherForm.elements.name.value = teacher.name || "";
+      els.teacherForm.elements.color.value = teacher.color || "#2563eb";
+      els.teacherForm.elements.rate.value = teacher.rate ?? "";
+      openModal("teacherModal");
+    }
+
+    function openEditStudentModal(studentId){
+      const student = state.students.find(s => s.id === studentId);
+      if(!student) return;
+      refreshTeacherOptions();
+      els.studentForm.dataset.editId = student.id;
+      els.studentModalTitle.textContent = "Editar perfil de estudiante";
+      els.studentSubmitBtn.textContent = "Guardar cambios";
+      els.studentForm.elements.name.value = student.name || "";
+      els.studentForm.elements.age.value = student.age || "";
+      els.studentForm.elements.classDay.value = String(student.classDay ?? "");
+      els.studentForm.elements.classTime.value = student.classTime || "";
+      els.studentForm.elements.instrument.value = student.instrument || "";
+      els.studentForm.elements.phone.value = student.phone || "";
+      els.studentForm.elements.guardian.value = student.guardian || "";
+      els.studentForm.elements.teacherId.value = student.teacherId || "";
+      els.studentForm.elements.comments.value = student.comments || "";
+      openModal("studentModal");
+    }
+
+    function refreshTeacherManagement(){
+      const teachers = state.teachers.slice().sort((a,b)=>a.name.localeCompare(b.name, "es"));
+      if(!teachers.length){
+        els.teachersList.innerHTML = `<div class="empty-state"><strong>No hay maestros registrados.</strong><br />Añade un maestro para comenzar.</div>`;
+        return;
+      }
+
+      els.teachersList.innerHTML = teachers.map(teacher => {
+        const regularCount = state.students.filter(s => s.teacherId === teacher.id).length;
+        let makeupCount = 0;
+        Object.values(state.records || {}).forEach(studentRecords => {
+          Object.values(studentRecords || {}).forEach(entry => {
+            const record = normalizeRecord(entry);
+            if(record.status === "makeup_completed" && record.makeupTeacherId === teacher.id) makeupCount += 1;
+          });
+        });
+
+        return `
+          <div class="manage-card">
+            <div class="manage-card-left">
+              <div class="teacher-dot" style="background:${teacher.color || '#2563eb'}"></div>
+              <div>
+                <div class="manage-card-title">${escapeHtml(teacher.name)}</div>
+                <div class="manage-card-meta">Tarifa: <strong>${formatCurrency(teacher.rate)}</strong><br />Estudiantes asignados: <strong>${regularCount}</strong> · Reposiciones registradas: <strong>${makeupCount}</strong></div>
+              </div>
+            </div>
+            <div class="manage-card-actions">
+              <button type="button" class="mini-action edit" data-edit-teacher="${teacher.id}">Editar</button>
+              <button type="button" class="mini-action delete" data-delete-teacher="${teacher.id}">Eliminar</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      els.teachersList.querySelectorAll("[data-edit-teacher]").forEach(btn => {
+        btn.addEventListener("click", () => openEditTeacherModal(btn.dataset.editTeacher));
+      });
+      els.teachersList.querySelectorAll("[data-delete-teacher]").forEach(btn => {
+        btn.addEventListener("click", () => requestProtectedDelete("teacher", btn.dataset.deleteTeacher));
+      });
+    }
+
+    function requestProtectedDelete(type, id){
+      pendingDeleteContext = { type, id };
+      if(type === "teacher"){
+        const teacher = getTeacher(id);
+        els.passwordTargetLabel.textContent = `Escribe la contraseña para eliminar el perfil del maestro ${teacher?.name || ""}.`;
+      }else{
+        const student = state.students.find(s => s.id === id);
+        els.passwordTargetLabel.textContent = `Escribe la contraseña para eliminar el perfil de ${student?.name || "este estudiante"}.`;
+      }
+      els.passwordForm.reset();
+      openModal("passwordModal");
+      setTimeout(() => els.deletePasswordInput.focus(), 50);
+    }
+
+    function handlePasswordSubmit(e){
+      e.preventDefault();
+      const password = String(new FormData(e.target).get("password") || "");
+      if(password !== "Musaico"){
+        alert("Contraseña incorrecta.");
+        return;
+      }
+      if(!pendingDeleteContext) return;
+
+      if(pendingDeleteContext.type === "student") deleteStudentProfile(pendingDeleteContext.id);
+      if(pendingDeleteContext.type === "teacher") deleteTeacherProfile(pendingDeleteContext.id);
+
+      pendingDeleteContext = null;
+      closeModal("passwordModal");
+      e.target.reset();
+    }
+
+    function deleteStudentProfile(studentId){
+      state.students = state.students.filter(student => student.id !== studentId);
+      if(state.records && state.records[studentId]) delete state.records[studentId];
+      saveState();
+      refreshTeacherManagement();
+      render();
+    }
+
+    function deleteTeacherProfile(teacherId){
+      const teacher = getTeacher(teacherId);
+      if(!teacher) return;
+
+      const linkedStudents = state.students.filter(student => student.teacherId === teacherId);
+      if(linkedStudents.length){
+        alert("No puedes eliminar este maestro porque todavía tiene estudiantes asignados. Edita o cambia esos perfiles primero.");
+        return;
+      }
+
+      Object.keys(state.records || {}).forEach(studentId => {
+        Object.keys(state.records[studentId] || {}).forEach(dateKey => {
+          const record = normalizeRecord(state.records[studentId][dateKey]);
+          if(record.status === "makeup_completed" && record.makeupTeacherId === teacherId){
+            record.makeupTeacherName = teacher.name;
+            record.makeupTeacherRate = Number(teacher.rate || 0);
+            record.makeupTeacherId = "";
+            state.records[studentId][dateKey] = record;
+          }
+        });
+      });
+
+      state.teachers = state.teachers.filter(t => t.id !== teacherId);
+      saveState();
+      refreshTeacherOptions();
+      refreshTeacherManagement();
+      render();
+    }
+
+    function handleMakeupSubmit(e){
+      e.preventDefault();
+      if(!pendingMakeupContext) return;
+
+      const fd = new FormData(e.target);
+      const makeupDate = String(fd.get("makeupDate") || "");
+      const makeupTeacherId = String(fd.get("makeupTeacherId") || "");
+
+      if(!makeupDate || !makeupTeacherId) return;
+
+      saveRecord(pendingMakeupContext.studentId, pendingMakeupContext.dateKey, {
+        status: "makeup_completed",
+        makeupDate,
+        makeupTeacherId
+      });
+
+      pendingMakeupContext = null;
+      closeModal("makeupModal");
+      e.target.reset();
+      render();
+    }
+
+
+    function handleDaySubmit(e){
+      e.preventDefault();
+      if(!pendingDayContext) return;
+
+      const fd = new FormData(e.target);
+      const status = String(fd.get("status") || "pending");
+      const note = String(fd.get("note") || "").trim();
+      const data = { status, note };
+
+      if(status === "makeup_completed"){
+        const makeupDate = String(fd.get("makeupDate") || "");
+        const makeupTeacherId = String(fd.get("makeupTeacherId") || "");
+        if(!makeupDate || !makeupTeacherId){
+          alert("Para reposición completada debes indicar la fecha y el maestro que la repuso.");
+          return;
+        }
+        const makeupTeacher = getTeacher(makeupTeacherId);
+        data.makeupDate = makeupDate;
+        data.makeupTeacherId = makeupTeacherId;
+        data.makeupTeacherName = makeupTeacher?.name || "";
+        data.makeupTeacherRate = Number(makeupTeacher?.rate || 0);
+      }else{
+        data.makeupDate = "";
+        data.makeupTeacherId = "";
+        data.makeupTeacherName = "";
+        data.makeupTeacherRate = 0;
+      }
+
+      saveRecord(pendingDayContext.studentId, pendingDayContext.dateKey, data);
+      pendingDayContext = null;
+      closeModal("dayModal");
+      render();
+    }
+
+    function openDayModal(studentId, dateKey){
+      const student = state.students.find(s => s.id === studentId);
+      if(!student) return;
+
+      refreshTeacherOptions();
+      pendingDayContext = { studentId, dateKey };
+
+      const record = getRecord(studentId, dateKey);
+      els.dayTargetLabel.textContent = `${student.name} · ${formatDateKey(dateKey)} · ${DAY_NAMES[student.classDay]} ${formatTime(student.classTime)}`;
+      els.dayForm.reset();
+      els.dayStatusSelect.value = record.status || "pending";
+      els.dayNoteInput.value = record.note || "";
+      els.dayMakeupDate.value = record.makeupDate || new Date().toISOString().slice(0,10);
+      els.dayMakeupTeacherSelect.value = record.makeupTeacherId || student.teacherId || "";
+
+      updateDayModalVisibility();
+      openModal("dayModal");
+    }
+
+    function updateDayModalVisibility(){
+      const show = els.dayStatusSelect.value === "makeup_completed";
+      els.dayMakeupFields.classList.toggle("hidden", !show);
+      els.dayMakeupDate.required = show;
+      els.dayMakeupTeacherSelect.required = show;
+    }
+
+    function openModal(id){
+      document.getElementById(id).classList.add("active");
+    }
+
+    function closeModal(id){
+      document.getElementById(id).classList.remove("active");
+    }
+
+    function refreshTeacherOptions(){
+      const sortedTeachers = state.teachers
+        .slice()
+        .sort((a,b)=>a.name.localeCompare(b.name, "es"));
+
+      const options = sortedTeachers
+        .map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`)
+        .join("");
+
+      const currentFilter = els.teacherFilter.value;
+      els.teacherFilter.innerHTML = `<option value="">Todos los maestros</option>${options}`;
+      if(currentFilter) els.teacherFilter.value = currentFilter;
+
+      els.teacherSelectForStudent.innerHTML = state.teachers.length
+        ? `<option value="">Selecciona un maestro</option>${options}`
+        : `<option value="">Primero añade un maestro</option>`;
+
+      els.makeupTeacherSelect.innerHTML = state.teachers.length
+        ? `<option value="">Selecciona un maestro</option>${options}`
+        : `<option value="">Primero añade un maestro</option>`;
+
+      els.dayMakeupTeacherSelect.innerHTML = state.teachers.length
+        ? `<option value="">Selecciona un maestro</option>${options}`
+        : `<option value="">Primero añade un maestro</option>`;
+
+      els.teacherCount.textContent = state.teachers.length;
+    }
+
+    function render(){
+      const month = state.activeMonth;
+      const visibleStudents = getFilteredStudents();
+
+      els.visibleCount.textContent = visibleStudents.length;
+      els.activeMonthLabel.textContent = formatMonthLabel(month);
+
+      if(!visibleStudents.length){
+        els.studentsWrap.innerHTML = `
+          <div class="empty-state">
+            <strong>No hay perfiles visibles en este filtro.</strong><br />
+            Añade maestros y estudiantes para comenzar el conteo mensual.
+          </div>
+        `;
+        return;
+      }
+
+      els.studentsWrap.innerHTML = visibleStudents.map(student => renderStudentRow(student, month)).join("");
+
+      els.studentsWrap.querySelectorAll(".day-cell").forEach(cell => {
+        cell.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const studentId = cell.dataset.studentId;
+          const dateKey = cell.dataset.dateKey;
+          openDayModal(studentId, dateKey);
+        });
+      });
+
+      els.studentsWrap.querySelectorAll(".total-card").forEach(card => {
+        card.addEventListener("click", toggleTotalsBlur);
+      });
+
+      els.studentsWrap.querySelectorAll("[data-edit-student]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openEditStudentModal(btn.dataset.editStudent);
+        });
+      });
+
+      els.studentsWrap.querySelectorAll("[data-delete-student]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          requestProtectedDelete("student", btn.dataset.deleteStudent);
+        });
+      });
+    }
+
+    function renderStudentRow(student, month){
+      const teacher = getTeacher(student.teacherId);
+      const teacherColor = teacher?.color || "#64748b";
+      const dates = getClassDatesForMonth(month, student.classDay);
+      const selectedTeacherId = els.teacherFilter.value || "";
+      const accountingTeacherId = selectedTeacherId || student.teacherId || null;
+      const accounting = calculateStudentAccounting(student, dates, accountingTeacherId);
+      const totalLabel = selectedTeacherId
+        ? `Monto para ${escapeHtml(getTeacher(selectedTeacherId)?.name || "este maestro")}`
+        : `Monto para ${escapeHtml(teacher?.name || "maestro regular")}`;
+
+      return `
+        <div class="student-row">
+          <div class="student-card" style="--teacher-color:${teacherColor}">
+            <div class="student-name">${escapeHtml(student.name)}</div>
+            <div class="student-meta">
+              <strong>${escapeHtml(student.instrument)}</strong><br />
+              ${escapeHtml(DAY_NAMES[student.classDay])} · ${formatTime(student.classTime)}<br />
+              Maestro: <strong>${escapeHtml(teacher?.name || "Sin maestro")}</strong><br />
+              ${student.guardian ? `Encargado: <strong>${escapeHtml(student.guardian)}</strong><br />` : ""}
+              ${student.phone ? `Tel: <strong>${escapeHtml(student.phone)}</strong><br />` : ""}
+              ${student.comments ? `Nota: ${escapeHtml(student.comments)}` : ""}
+            </div>
+            <div class="student-actions">
+              <button type="button" class="mini-action edit" data-edit-student="${student.id}">Editar</button>
+              <button type="button" class="mini-action delete" data-delete-student="${student.id}">Eliminar</button>
+            </div>
+          </div>
+
+          <div class="days-strip">
+            ${dates.map(dateObj => {
+              const record = getRecord(student.id, dateObj.dateKey);
+              const status = record.status;
+              const detail = getCellDetail(record);
+              const title = getCellTitle(student, dateObj, record);
+              return `
+                <button
+                  type="button"
+                  class="day-cell status-${status.replaceAll("_","-")} ${record.note ? "has-note" : ""}"
+                  data-student-id="${student.id}"
+                  data-date-key="${dateObj.dateKey}"
+                  title="${escapeHtml(title)}"
+                >
+                  <div class="dow">${escapeHtml(dateObj.dayShort)}</div>
+                  <div class="date">${dateObj.dayNumber}</div>
+                  <div class="tag">${escapeHtml(STATUS_LABELS[status])}</div>
+                  ${detail ? `<div class="subtag">${escapeHtml(detail)}</div>` : ""}
+                </button>
+              `;
+            }).join("")}
+          </div>
+
+          <div class="total-card ${state.ui?.totalsBlurred ? "is-hidden" : ""}" title="Toca para ocultar o mostrar los montos">
+            <div class="small">${totalLabel}</div>
+            <div class="money">${formatCurrency(accounting.total)}</div>
+            <div class="count">${accounting.payableCount} clase(s) acreditadas · toca para ocultar/mostrar</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getFilteredStudents(){
+      const query = els.searchInput.value.trim().toLowerCase();
+      const teacherId = els.teacherFilter.value;
+      const month = state.activeMonth;
+
+      return state.students
+        .filter(student => {
+          const matchesQuery = !query || student.name.toLowerCase().includes(query);
+          const matchesTeacher = !teacherId
+            || student.teacherId === teacherId
+            || studentHasCreditedAmountForTeacher(student, teacherId, month);
+          return matchesQuery && matchesTeacher;
+        })
+        .sort(sortStudents);
+    }
+
+    function sortStudents(a,b){
+      const dayOrder = normalizeDayOrder(a.classDay) - normalizeDayOrder(b.classDay);
+      if(dayOrder !== 0) return dayOrder;
+      const timeCompare = a.classTime.localeCompare(b.classTime);
+      if(timeCompare !== 0) return timeCompare;
+      return a.name.localeCompare(b.name, "es");
+    }
+
+    function normalizeDayOrder(day){
+      return day === 0 ? 7 : day;
+    }
+
+    function getClassDatesForMonth(monthStr, weekDay){
+      if(!monthStr) return [];
+      const [year, month] = monthStr.split("-").map(Number);
+      const lastDay = new Date(year, month, 0).getDate();
+      const list = [];
+
+      for(let d=1; d<=lastDay; d++){
+        const date = new Date(year, month - 1, d);
+        if(date.getDay() === Number(weekDay)){
+          list.push({
+            dateKey: `${monthStr}-${String(d).padStart(2,"0")}`,
+            dayNumber: d,
+            dayShort: DAY_SHORT[date.getDay()]
+          });
+        }
+      }
+      return list;
+    }
+
+    function cycleStatus(studentId, dateKey){
+      const currentRecord = getRecord(studentId, dateKey);
+      const current = currentRecord.status;
+      const index = STATUS_ORDER.indexOf(current);
+      const next = STATUS_ORDER[(index + 1) % STATUS_ORDER.length];
+
+      if(next === "makeup_completed"){
+        openMakeupModal(studentId, dateKey);
+        return;
+      }
+
+      saveRecord(studentId, dateKey, { status: next });
+      render();
+    }
+
+    function openMakeupModal(studentId, dateKey){
+      const student = state.students.find(s => s.id === studentId);
+      if(!student) return;
+
+      refreshTeacherOptions();
+
+      pendingMakeupContext = { studentId, dateKey };
+      els.makeupTargetLabel.textContent = `${student.name} · Clase programada: ${formatDateKey(dateKey)}. Registra la fecha real de reposición y quién la dio.`;
+
+      const today = new Date().toISOString().slice(0,10);
+      els.makeupForm.reset();
+      els.makeupForm.elements.makeupDate.value = today;
+      els.makeupTeacherSelect.value = student.teacherId || "";
+
+      openModal("makeupModal");
+    }
+
+    function saveRecord(studentId, dateKey, data){
+      if(!state.records[studentId]) state.records[studentId] = {};
+      state.records[studentId][dateKey] = normalizeRecord({
+        ...state.records[studentId][dateKey],
+        ...data
+      });
+      saveState();
+    }
+
+    function getRecord(studentId, dateKey){
+      return normalizeRecord(state.records?.[studentId]?.[dateKey]);
+    }
+
+    function normalizeRecord(entry){
+      if(typeof entry === "string"){
+        return { status: entry };
+      }
+      if(!entry || typeof entry !== "object"){
+        return { status: "pending" };
+      }
+      return {
+        status: entry.status || "pending",
+        makeupDate: entry.makeupDate || "",
+        makeupTeacherId: entry.makeupTeacherId || "",
+        makeupTeacherName: entry.makeupTeacherName || "",
+        makeupTeacherRate: Number(entry.makeupTeacherRate || 0),
+        note: entry.note || ""
+      };
+    }
+
+    function migrateLegacyRecordsIfNeeded(){
+      let changed = false;
+      for(const studentId of Object.keys(state.records || {})){
+        const studentRecords = state.records[studentId];
+        for(const dateKey of Object.keys(studentRecords || {})){
+          const val = studentRecords[dateKey];
+          if(typeof val === "string"){
+            studentRecords[dateKey] = { status: val };
+            changed = true;
+          }
+        }
+      }
+      if(changed) saveState();
+    }
+
+    function getTeacher(id){
+      return state.teachers.find(t => t.id === id) || null;
+    }
+
+    function isPayableStatus(status){
+      return ["completed", "student_cancelled", "makeup_completed"].includes(status);
+    }
+
+    function getCreditedTeacherForRecord(student, record){
+      if(record.status === "makeup_completed") {
+        const liveTeacher = getTeacher(record.makeupTeacherId);
+        if(liveTeacher){
+          return {
+            id: liveTeacher.id,
+            name: liveTeacher.name,
+            rate: Number(liveTeacher.rate || 0),
+            color: liveTeacher.color || "#64748b"
+          };
+        }
+        if(record.makeupTeacherName || record.makeupTeacherRate){
+          return {
+            id: record.makeupTeacherId || `snapshot:${record.makeupTeacherName || 'maestro'}:${Number(record.makeupTeacherRate || 0)}`,
+            name: record.makeupTeacherName || "Maestro eliminado",
+            rate: Number(record.makeupTeacherRate || 0),
+            color: "#64748b",
+            isSnapshot: true
+          };
+        }
+        const fallbackTeacher = getTeacher(student.teacherId);
+        return fallbackTeacher ? {
+          id: fallbackTeacher.id,
+          name: fallbackTeacher.name,
+          rate: Number(fallbackTeacher.rate || 0),
+          color: fallbackTeacher.color || "#64748b"
+        } : null;
+      }
+      const regularTeacher = getTeacher(student.teacherId);
+      return regularTeacher ? {
+        id: regularTeacher.id,
+        name: regularTeacher.name,
+        rate: Number(regularTeacher.rate || 0),
+        color: regularTeacher.color || "#64748b"
+      } : null;
+    }
+
+    function getAmountForRecord(student, record, onlyForTeacherId = null){
+      if(!isPayableStatus(record.status)) return 0;
+      const teacher = getCreditedTeacherForRecord(student, record);
+      if(onlyForTeacherId && teacher?.id !== onlyForTeacherId) return 0;
+      return Number(teacher?.rate || 0);
+    }
+
+    function calculateStudentAccounting(student, dates, onlyForTeacherId = null){
+      let total = 0;
+      let payableCount = 0;
+
+      dates.forEach(dateObj => {
+        const record = getRecord(student.id, dateObj.dateKey);
+        const amount = getAmountForRecord(student, record, onlyForTeacherId);
+        if(amount > 0){
+          payableCount += 1;
+          total += amount;
+        }
+      });
+
+      return { total, payableCount };
+    }
+
+    function studentHasCreditedAmountForTeacher(student, teacherId, month){
+      if(!teacherId || !month) return false;
+      const dates = getClassDatesForMonth(month, student.classDay);
+      return dates.some(dateObj => {
+        const record = getRecord(student.id, dateObj.dateKey);
+        if(!isPayableStatus(record.status)) return false;
+        const creditedTeacher = getCreditedTeacherForRecord(student, record);
+        return creditedTeacher?.id === teacherId;
+      });
+    }
+
+    function getCellDetail(record){
+      if(record.status === "makeup_completed"){
+        const teacher = getCreditedTeacherForRecord({ teacherId: "" }, record);
+        const pieces = [];
+        if(record.makeupDate) pieces.push(shortDate(record.makeupDate));
+        if(teacher?.name) pieces.push(teacher.name);
+        return pieces.join(" · ");
+      }
+      return "";
+    }
+
+    function getCellTitle(student, dateObj, record){
+      const base = `${student.name} · ${dateObj.dayShort} ${dateObj.dayNumber} · ${STATUS_LABELS[record.status]}`;
+      const noteText = record.note ? ` · Nota: ${record.note}` : "";
+      if(record.status === "makeup_completed"){
+        const teacher = getCreditedTeacherForRecord(student, record);
+        return `${base}${record.makeupDate ? ` · Fecha repuesta: ${formatDateKey(record.makeupDate)}` : ""}${teacher ? ` · Repuesta por: ${teacher.name}` : ""}${noteText}`;
+      }
+      return `${base}${noteText}`;
+    }
+
+    function buildMonthlyTeacherTotals(month){
+      const totalsMap = new Map();
+
+      state.teachers.forEach(teacher => {
+        totalsMap.set(teacher.id, {
+          teacherId: teacher.id,
+          teacherName: teacher.name,
+          rate: Number(teacher.rate || 0),
+          amount: 0,
+          count: 0
+        });
+      });
+
+      state.students.forEach(student => {
+        const dates = getClassDatesForMonth(month, student.classDay);
+        dates.forEach(dateObj => {
+          const record = getRecord(student.id, dateObj.dateKey);
+          if(!isPayableStatus(record.status)) return;
+
+          const creditedTeacher = getCreditedTeacherForRecord(student, record);
+          if(!creditedTeacher) return;
+
+          if(!totalsMap.has(creditedTeacher.id)){
+            totalsMap.set(creditedTeacher.id, {
+              teacherId: creditedTeacher.id,
+              teacherName: creditedTeacher.name,
+              rate: Number(creditedTeacher.rate || 0),
+              amount: 0,
+              count: 0
+            });
+          }
+
+          const row = totalsMap.get(creditedTeacher.id);
+          row.amount += getAmountForRecord(student, record);
+          row.count += 1;
+        });
+      });
+
+      return Array.from(totalsMap.values())
+        .sort((a,b)=>a.teacherName.localeCompare(b.teacherName, "es"));
+    }
+
+    function buildMonthlyDetailedRows(month){
+      const rows = [];
+
+      state.students
+        .slice()
+        .sort(sortStudents)
+        .forEach(student => {
+          const regularTeacher = getTeacher(student.teacherId);
+          const dates = getClassDatesForMonth(month, student.classDay);
+
+          dates.forEach(dateObj => {
+            const record = getRecord(student.id, dateObj.dateKey);
+            const creditedTeacher = getCreditedTeacherForRecord(student, record);
+            rows.push({
+              student: student.name,
+              instrument: student.instrument,
+              regularTeacher: regularTeacher?.name || "—",
+              scheduledDate: formatDateKey(dateObj.dateKey),
+              scheduledDayTime: `${DAY_NAMES[student.classDay]} · ${formatTime(student.classTime)}`,
+              status: STATUS_LABELS[record.status],
+              makeupDate: record.makeupDate ? formatDateKey(record.makeupDate) : "—",
+              makeupTeacher: record.status === "makeup_completed" ? (creditedTeacher?.name || "—") : "—",
+              note: record.note || "—",
+              amount: getAmountForRecord(student, record)
+            });
+          });
+        });
+
+      return rows;
+    }
+
+    function toggleTotalsBlur(){
+      state.ui = state.ui || {};
+      state.ui.totalsBlurred = !state.ui.totalsBlurred;
+      saveState();
+      render();
+    }
+
+    function downloadMonthlyPdf(){
+      if(!window.jspdf || !window.jspdf.jsPDF){
+        alert("No se pudo cargar la librería del PDF. Verifica que abras la app con internet para que cargue la librería.");
+        return;
+      }
+
+      if(typeof window.jspdf.jsPDF !== "function"){
+        alert("La librería del PDF no terminó de cargar correctamente.");
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "letter" });
+
+      if(typeof doc.autoTable !== "function"){
+        alert("Falta el módulo de tablas del PDF. Recarga la app y vuelve a intentarlo.");
+        return;
+      }
+      const month = state.activeMonth;
+      const title = `Resumen mensual de clases · ${formatMonthLabel(month)}`;
+      const teacherTotals = buildMonthlyTeacherTotals(month);
+      const detailRows = buildMonthlyDetailedRows(month);
+      const grandTotal = teacherTotals.reduce((sum, row) => sum + row.amount, 0);
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(18);
+      doc.text(title, 40, 40);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.text(`Generado: ${new Date().toLocaleString("es-PR")}`, 40, 60);
+      doc.text(`Estudiantes registrados: ${state.students.length}`, 40, 76);
+      doc.text(`Maestros registrados: ${state.teachers.length}`, 220, 76);
+      doc.text(`Total mensual general: ${formatCurrency(grandTotal)}`, 400, 76);
+
+      doc.autoTable({
+        startY: 92,
+        head: [["Maestro", "Tarifa por clase", "Clases que sí pagan", "Total a cobrar"]],
+        body: teacherTotals.map(row => [
+          row.teacherName,
+          formatCurrency(row.rate),
+          String(row.count),
+          formatCurrency(row.amount)
+        ]),
+        theme: "grid",
+        styles: { fontSize: 9, cellPadding: 6 },
+        headStyles: { fillColor: [37, 99, 235] },
+        margin: { left: 40, right: 40 }
+      });
+
+      doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 18,
+        head: [[
+          "Estudiante",
+          "Instrumento",
+          "Maestro regular",
+          "Fecha programada",
+          "Día / hora",
+          "Estatus",
+          "Fecha repuesta",
+          "Repuesta por",
+          "Nota",
+          "Monto"
+        ]],
+        body: detailRows.map(row => [
+          row.student,
+          row.instrument,
+          row.regularTeacher,
+          row.scheduledDate,
+          row.scheduledDayTime,
+          row.status,
+          row.makeupDate,
+          row.makeupTeacher,
+          row.note,
+          formatCurrency(row.amount)
+        ]),
+        theme: "grid",
+        styles: { fontSize: 8, cellPadding: 5, overflow: "linebreak" },
+        headStyles: { fillColor: [79, 70, 229] },
+        margin: { left: 40, right: 40 }
+      });
+
+      try{
+        doc.save(`musaico-resumen-${month}.pdf`);
+      }catch(error){
+        console.error(error);
+        alert("Ocurrió un problema al generar el PDF.");
+      }
+    }
+
+    function formatMonthLabel(monthStr){
+      if(!monthStr) return "—";
+      const [y,m] = monthStr.split("-").map(Number);
+      const date = new Date(y, m - 1, 1);
+      return date.toLocaleDateString("es-PR", { month:"long", year:"numeric" });
+    }
+
+    function shortDate(dateStr){
+      const date = new Date(dateStr + "T00:00:00");
+      return date.toLocaleDateString("es-PR", { month:"numeric", day:"numeric" });
+    }
+
+    function formatDateKey(dateStr){
+      if(!dateStr) return "—";
+      const date = new Date(dateStr + "T00:00:00");
+      return date.toLocaleDateString("es-PR", {
+        year:"numeric",
+        month:"short",
+        day:"numeric"
+      });
+    }
+
+    function formatTime(value){
+      if(!value) return "—";
+      const [h,m] = value.split(":").map(Number);
+      const date = new Date();
+      date.setHours(h, m, 0, 0);
+      return date.toLocaleTimeString("es-PR", { hour:"numeric", minute:"2-digit" });
+    }
+
+    function formatCurrency(num){
+      return Number(num || 0).toLocaleString("es-PR", {
+        style:"currency",
+        currency:"USD"
+      });
+    }
+
+    function loadState(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+        if(!raw) return { teachers: [], students: [], records: {}, activeMonth: "", ui: { totalsBlurred: false } };
+        const parsed = JSON.parse(raw);
+        return {
+          teachers: Array.isArray(parsed.teachers) ? parsed.teachers : [],
+          students: Array.isArray(parsed.students) ? parsed.students : [],
+          records: parsed.records && typeof parsed.records === "object" ? parsed.records : {},
+          activeMonth: parsed.activeMonth || "",
+          ui: parsed.ui && typeof parsed.ui === "object" ? parsed.ui : { totalsBlurred: false }
+        };
+      }catch{
+        return { teachers: [], students: [], records: {}, activeMonth: "", ui: { totalsBlurred: false } };
+      }
+    }
+
+    function saveState(){
+      state.ui = state.ui || { totalsBlurred: false };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function escapeHtml(str){
+      return String(str)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#39;");
+    }
+  </script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.warn('SW no registrado:', err);
+      });
+    });
+  }
+</script>
+
+</body>
+</html>
